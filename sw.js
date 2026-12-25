@@ -1,5 +1,5 @@
 // Otomatik üretildi: node tools/build-sw.mjs
-const CACHE = 'murdle-4823725d74c6';
+const CACHE = 'murdle-d34d385fc0f8';
 const FILES = [
  "./",
  "index.html",
@@ -10,6 +10,7 @@ const FILES = [
  "js/grid.js",
  "js/library.js",
  "js/main.js",
+ "js/score.js",
  "js/settings.js",
  "js/stats.js",
  "js/store.js",

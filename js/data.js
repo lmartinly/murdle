@@ -3,12 +3,14 @@ import { openVault, deriveKey, saltOf } from './vault.js';
 import { kvGet, kvSet, kvDel } from './store.js';
 export const LEVELS = [null, 'Başlangıç', 'Orta', 'Zor', 'En zor'];
 export const LOCKED = [{ id: 'cilt1', name: 'Murdle Cilt 1', count: 99 }, { id: 'noel', name: 'Murdle: Kayıp Noel Baba', count: 27 }];
+const ORDER = ['cilt1', 'noel', 'evren']; // kitaplar üstte
 export const library = { collections: [], cases: [], byId: new Map(), locked: true };
 
 function add(col) {
   if (library.collections.some((c) => c.id === col.id)) return;
-  library.collections.push(col);
-  for (const c of col.cases) { c.col = col.id; library.cases.push(c); library.byId.set(c.id, c); }
+  library.collections.push(col); library.collections.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  for (const c of col.cases) { c.col = col.id; library.byId.set(c.id, c); }
+  library.cases = library.collections.flatMap((k) => k.cases);
 }
 async function vaultFile() { const r = await fetch('data/kitaplar.enc'); if (!r.ok) throw new Error('Kitap paketi okunamadı.'); return r.arrayBuffer(); }
 

@@ -16,13 +16,14 @@ async function tx(store, mode, fn) {
     t.oncomplete = () => ok(q?.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
   });
 }
-export const DEFAULTS = { auto: 2, phoneGrid: 'block', showTimer: true };
+export const DEFAULTS = { auto: 0, phoneGrid: 'block', showTimer: true, v: 2 };
 export const state = { progress: new Map(), prefs: { ...DEFAULTS }, error: null };
 
 export async function load() {
   try {
     for (const p of await tx('progress', 'readonly', (s) => s.getAll())) state.progress.set(p.id, p);
-    Object.assign(state.prefs, await tx('kv', 'readonly', (s) => s.get('prefs')) || {});
+    const saved = await tx('kv', 'readonly', (s) => s.get('prefs'));
+    if (saved) Object.assign(state.prefs, saved, saved.v === 2 ? {} : { auto: 0, v: 2 }); // otomatik eleme artık kapalı başlar
   } catch (e) { state.error = e; }
 }
 export const kvGet = (k) => tx('kv', 'readonly', (s) => s.get(k));
@@ -31,7 +32,7 @@ export const kvDel = (k) => tx('kv', 'readwrite', (s) => s.delete(k));
 export const savePrefs = () => kvSet('prefs', { ...state.prefs });
 
 export const blank = (id) => ({ id, marks: {}, undo: [], redo: [], ticks: [], st: {}, notes: '', elapsed: 0, verdict: [], attempts: 0,
-  hints: 0, startOpened: false, loreOpened: false, revealedAt: null, startedAt: null, updatedAt: null, solvedAt: null, solvedElapsed: null });
+  jokers: [], given: [], revealedAt: null, startedAt: null, updatedAt: null, solvedAt: null, solvedElapsed: null });
 export const getProgress = (id) => state.progress.get(id);
 export async function saveProgress(p) {
   state.progress.set(p.id, p);
@@ -55,9 +56,9 @@ export function validateBackup(o) {
     marks: Object.fromEntries(Object.entries(p.marks || {}).filter(([k, v]) => /^\d+\.\d+\|\d+\.\d+$/.test(k) && (v === 1 || v === 2))),
     undo: arr(p.undo).filter(op), redo: arr(p.redo).filter(op), ticks: arr(p.ticks).filter(Number.isInteger),
     st: Object.fromEntries(Object.entries(p.st || {}).filter(([, v]) => v === 't' || v === 'f')), notes: typeof p.notes === 'string' ? p.notes : '',
-    elapsed: num(p.elapsed), verdict: arr(p.verdict).map((x) => (Number.isInteger(x) ? x : null)), attempts: num(p.attempts), hints: num(p.hints),
-    stepsShown: num(p.stepsShown), names: Array.isArray(p.names) ? p.names.map((x) => (Number.isInteger(x) ? x : null)) : undefined, tab: ['ipucu', 'tablo', 'dosya', 'not', 'cozum'].includes(p.tab) ? p.tab : undefined, peek: num(p.peek),
-    startOpened: !!p.startOpened, loreOpened: !!p.loreOpened, revealedAt: date(p.revealedAt), startedAt: date(p.startedAt), updatedAt: date(p.updatedAt),
+    elapsed: num(p.elapsed), verdict: arr(p.verdict).map((x) => (Number.isInteger(x) ? x : null)), attempts: num(p.attempts), ...(Array.isArray(p.jokers) ? { jokers: p.jokers.filter((x) => x && ['pair', 'wrong', 'clear', 'step', 'lore'].includes(x.t) && typeof x.text === 'string').slice(0, 3).map(({ t, text }) => ({ t, text })) } : { jokers: undefined, hints: num(p.hints) }),
+    given: arr(p.given).filter((k) => /^\d+\.\d+\|\d+\.\d+$/.test(k)), names: Array.isArray(p.names) ? p.names.map((x) => (Number.isInteger(x) ? x : null)) : undefined, tab: ['ipucu', 'tablo', 'dosya', 'not', 'cozum'].includes(p.tab) ? p.tab : undefined, peek: num(p.peek),
+    revealedAt: date(p.revealedAt), startedAt: date(p.startedAt), updatedAt: date(p.updatedAt),
     solvedAt: date(p.solvedAt), solvedElapsed: p.solvedElapsed == null ? null : num(p.solvedElapsed) }));
 }
 export async function restore(o) {

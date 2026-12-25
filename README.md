@@ -19,6 +19,7 @@
 | `js/engine.js` | Çıkarım motoru. DOM'dan bağımsız, tablo boyutu varsaymaz. |
 | `js/grid.js`, `js/workspace.js` | Tablo ve vaka masası |
 | `js/library.js`, `js/stats.js`, `js/settings.js` | Dosyalar, istatistik, ayarlar |
+| `js/score.js` | Puan, joker sayısı, rütbe eşikleri. Oranları buradan değiştirebilirsin. |
 | `js/store.js` | IndexedDB kayıtları, yedek ve geri yükleme |
 | `js/vault.js`, `js/data.js` | Kilitli paket ve vaka kütüphanesi |
 

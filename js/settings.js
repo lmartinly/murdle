@@ -2,6 +2,7 @@ import { h, toast, ask } from './ui.js';
 import { state, savePrefs, backup, restore, resetAll, validateBackup } from './store.js';
 import { library, lockAgain } from './data.js';
 import { lockCard } from './library.js';
+import { RULES } from './score.js';
 
 async function exportFile() {
   const name = `dava-dosyalari-yedek-${new Date().toLocaleDateString('sv')}.json`, file = new File([JSON.stringify(backup(), null, 1)], name, { type: 'application/json' });
@@ -19,8 +20,9 @@ export function settingsView(app) {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const x = e.target.files[0]; e.target.value = ''; if (x) importFile(x, app); } });
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   return { title: 'Ayarlar', root: h('div.page.sets', null, h('header.p-head', null, h('h1', null, 'Ayarlar')),
-    h('h2', null, 'Tablo'), pick('auto', 'Otomatik eleme', [[2, 'Tam', 'Satır ve sütunu eler, kategoriler arası zincirleri de kurar.'], [1, 'Satır ve sütun', 'Bir eşleşme koyduğunda yalnız aynı satır ve sütunu eler.'], [0, 'Kapalı', 'Her işareti sen koyarsın. Çelişkiler yine gösterilir.']]),
+    h('h2', null, 'Tablo'), pick('auto', 'Otomatik eleme', [[0, 'Kapalı', 'Her işareti sen koyarsın. Çelişkiler yine gösterilir.'], [2, 'Tam', 'Satır ve sütunu eler, kategoriler arası zincirleri de kurar.'], [1, 'Satır ve sütun', 'Bir eşleşme koyduğunda yalnız aynı satır ve sütunu eler.']]),
     pick('phoneGrid', 'Telefonda dört kategorili tablo', [['block', 'Bölüm bölüm', 'Büyük hücreler, her seferinde bir bölüm.'], ['full', 'Tüm tablo', 'Hepsi bir arada, hücreler küçük.']]), pick('showTimer', 'Süre', [[true, 'Vaka ekranında göster'], [false, 'Gizle, arka planda say']]),
+    h('h2', null, 'Puanlama'), h('ul.plist', null, ['Başlangıç 100, Orta 200, Zor 300, En zor 400 puan.', `Her joker %${RULES.joker}, her yanlış suçlama %${RULES.wrong} düşürür. Çözülen vaka en az %${RULES.floor} kazandırır.`, `Süre hedefinin altında bitirmek %${RULES.fast} bonus. Hedefler seviyeye göre 6, 12, 20 ve 30 dakika.`, 'Pes edilen vaka puan kazandırmaz. Pes etmek için üç jokerin bitmiş ve en az on dakika uğraşmış olman gerekir.'].map((t) => h('li', null, t))),
     h('h2', null, 'Yedek'), h('p', null, 'Kayıtların yalnız bu cihazda duruyor. Başka cihaza geçerken veya tarayıcı verisini silmeden önce yedek al.'), h('div.btns', null, h('button.btn.main', { onclick: exportFile }, 'Yedek al'), h('button.btn', { onclick: () => file.click() }, 'Yedekten geri yükle'), file),
     !standalone && [h('h2', null, 'Ana ekrana ekle'), h('p', null, 'iPhone ve iPad: sayfayı Safari’de aç, Paylaş menüsünden "Ana Ekrana Ekle"yi seç. Bilgisayar: Chrome veya Edge’de adres çubuğundaki yükle düğmesine bas. İlk açılıştan sonra internetsiz de çalışır.')],
     h('h2', null, 'Kitaplar'), library.locked ? lockCard(() => app.rerender()) : [h('p', null, 'Kitap vakaları bu cihazda açık.'), h('button.btn', { onclick: async () => { if (await ask('Kitaplar kilitlensin mi?', 'İlerlemen silinmez. Yeniden açmak için parola gerekir.', [{ label: 'Vazgeç', value: '' }, { label: 'Kilitle', value: 'ok', kind: 'main' }]) === 'ok') lockAgain(); } }, 'Yeniden kilitle')],
