@@ -3,7 +3,7 @@ import { h, clear, clock, span, day, toast, ask, sheet, levelMark, pct } from '.
 import { deduce, sizesOf, progress, compare, explain, explainConflict, parseKey, cellKey, YES, NO } from './engine.js';
 import { createGrid, createMini } from './grid.js';
 import { state, blank, getProgress, saveProgress, dropProgress, savePrefs, statusOf } from './store.js';
-import { score, usedJokers, targetOf, JOKERS, GIVE_UP_AFTER } from './score.js';
+import { score, usedJokers, targetOf, JOKERS } from './score.js';
 import { library, collectionOf, sectionOf, LEVELS } from './data.js';
 
 const ASK = { suspect: 'Kim?', weapon: 'Neyle?', place: 'Nerede?', motive: 'Neden?' };
@@ -11,7 +11,8 @@ const mqTab = matchMedia('(min-width: 760px)'), mqDesk = matchMedia('(min-width:
 
 export function workspace(src, app) {
   const p = structuredClone(getProgress(src.id) || blank(src.id));
-  if (!p.jokers) p.jokers = []; p.given ||= [];
+  if (!p.jokers) p.jokers = []; p.jokers = p.jokers.filter((x) => x.t !== 'lore'); // evren bilgisi artık joker değil
+  p.given ||= [];
   // Bazı vakalarda şüpheli kartları boş gelir. Kartları oyuncu doldurur, tablo o isimlerle çalışır.
   const ro = src.roster; if (ro) p.names ||= src.cats[0].items.map(() => null);
   const c = ro ? { ...src, cats: [{ ...src.cats[0], items: src.cats[0].items.map((x, i) => (p.names[i] == null ? x : ro[p.names[i]])) }, ...src.cats.slice(1)] } : src;
@@ -57,7 +58,8 @@ export function workspace(src, app) {
   autoSel.value = state.prefs.auto;
   const viewB = h('button.btn.quiet', { onclick: () => { state.prefs.phoneGrid = state.prefs.phoneGrid === 'block' ? 'full' : 'block'; savePrefs(); setGrid(); refresh(); } });
   const miniName = h('b.mini-name'), miniBox = h('div.minibox', null, mini.root, h('div', null, miniName, h('p', null, 'Bölüm seçmek için küçük tabloya dokun.')));
-  const small = () => !mqTab.matches && c.cats.length > 3;
+  // Tüm tablo sığdığında hücre parmakla dokunulamayacak kadar küçülüyorsa bölüm bölüm görünüm önerilir.
+  const small = () => { if (c.cats.length < 4) return false; const w = (panels.tablo.clientWidth || innerWidth) - 44, n = sizes.reduce((x, y) => x + y, 0) - sizes[1]; return (w - 92) / n < 27; };
   function setGrid() { const one = small() && state.prefs.phoneGrid === 'block'; block = one ? block || p.block || grid.blocks[0] : null; grid.build(block); miniBox.hidden = !one; viewB.hidden = !small(); viewB.textContent = one ? 'Tüm tablo' : 'Bölüm bölüm'; }
 
   /* ---------- jokerler ---------- */
@@ -84,7 +86,6 @@ export function workspace(src, app) {
     step: src.solution.steps && { get name() { return p.jokers.some((x) => x.t === 'step') ? 'Sıradaki adım' : 'Başlangıç noktası'; }, desc: 'Çözüme hangi ipucundan devam edeceğini söyler.', run() {
       const S = src.solution.steps, n = p.jokers.filter((x) => x.t === 'step').length; if (n >= S.length) return 'Bütün adımlar açıldı.'; spend('step', S[n].text);
     } },
-    lore: src.solution.lore && { name: 'Evren bilgisi', desc: 'İpuçlarındaki lakapların kime ait olduğunu söyler.', run() { if (p.jokers.some((x) => x.t === 'lore')) return 'Bu bilgi zaten açık.'; spend('lore', src.solution.lore); } },
   };
   const jokerEl = h('section.jokers');
   function drawJokers() {
@@ -98,16 +99,15 @@ export function workspace(src, app) {
     const d = sheet('Joker seç', h('p.note', null, `${left()} hakkın var. Her joker bu vakanın puanını ${cost} düşürür.`), h('ul.j-list', null, Object.values(J).filter(Boolean).map((j) => h('li', null, h('button', { type: 'button', onclick: () => { d.close(); const e = j.run(); if (e) toast(e); else jokerEl.scrollIntoView({ block: 'nearest' }); } }, h('b', null, j.name), h('span', null, j.desc))))));
   }
   async function giveUp() {
-    tick(); const n = left(), min = Math.ceil((GIVE_UP_AFTER - p.elapsed) / 60);
-    if (n > 0 || min > 0) return void ask('Henüz pes edemezsin', ['Çözüm, dosya kapanınca açılır. Pes etmek için şunlar gerekiyor:', h('ul.wrongs', null, n > 0 && h('li', null, `Kalan ${n} jokeri kullan.`), min > 0 && h('li', null, `En az ${min} dakika daha uğraş.`))], [{ label: 'Devam et', value: '' }]);
+    const n = left();
+    if (n > 0) { const y = await ask('Önce jokerlerini kullan', `${n} joker hakkın duruyor. Çözüm, jokerler bitince açılabilir.`, [{ label: 'Devam et', value: '' }, { label: 'Vakayı resetle', value: 'reset', kind: 'danger' }]); if (y === 'reset') resetCase(true); return; }
     const x = await ask('Pes ediyor musun?', 'Resmî çözüm açılır. Bu vakadan puan alamazsın ve vaka çözülmüş sayılmaz. Geri dönüşü yok.', [{ label: 'Devam et', value: '' }, { label: 'Pes et, çözümü aç', value: 'ok', kind: 'danger' }]);
     if (x !== 'ok') return; tick(); p.revealedAt = new Date().toISOString(); touch(true); solOpen = true; drawVerdict(); drawJokers(); drawTimer(); drawHead(); drawSolution(); show('cozum');
   }
-  async function reset() {
-    const r = await ask('Neyi sıfırlayalım?', p.solvedAt ? 'Baştan başlatırsan bu vakanın çözüm kaydı ve süresi istatistiklerden de silinir.' : 'Baştan başlatmak tabloyu, notları, süreyi ve ipucu işaretlerini siler. Geri alınamaz.',
-      [{ label: 'Vazgeç', value: '' }, { label: 'Yalnız tabloyu temizle', value: 'grid' }, { label: 'Vakayı baştan başlat', value: 'all', kind: 'danger' }]);
-    if (r === 'grid') { const op = Object.entries(p.marks).filter(([k]) => !p.given.includes(k)).map(([k, v]) => ({ k, f: v, t: 0 })); if (op.length) apply(op); toast('Tablo temizlendi. Geri al ile dönebilirsin.'); }
-    if (r === 'all') { dirty = false; destroy(); await dropProgress(c.id); app.rerender(); }
+  function clearGrid() { const op = Object.entries(p.marks).filter(([k]) => !p.given.includes(k)).map(([k, v]) => ({ k, f: v, t: 0 })); if (!op.length) return toast('Tablo zaten boş.'); apply(op); toast('Tablo temizlendi. Geri al ile dönebilirsin.'); }
+  async function resetCase(sure) { // her an, koşulsuz
+    if (sure !== true && await ask('Vaka resetlensin mi?', `Tablo, notlar, süre, denemeler ve jokerler sıfırlanır.${p.solvedAt ? ' Bu vakadan kazandığın puan da silinir.' : ''}`, [{ label: 'Vazgeç', value: '' }, { label: 'Resetle', value: 'ok', kind: 'danger' }]) !== 'ok') return;
+    dirty = false; destroy(); await dropProgress(src.id); app.rerender(); scrollTo(0, 0); toast('Vaka sıfırdan başladı.');
   }
 
   /* ---------- ipuçları ---------- */
@@ -129,10 +129,18 @@ export function workspace(src, app) {
       h('button.tick', { type: 'button', 'aria-pressed': done, 'aria-label': done ? 'Kullanıldı işaretini kaldır' : 'Kullanıldı olarak işaretle', onclick: () => toggle(i) }), h('div', null, clueBody(x),
         x.kind === 'st' && h('div.tf', { role: 'group', 'aria-label': 'İfade değerlendirmesi' }, [['t', 'Doğru'], ['f', 'Yalan']].map(([v, l]) => h('button.btn.sm', { type: 'button', class: v, 'aria-pressed': p.st[x.n] === v || (v === 't' && liar != null && +liar !== x.n), onclick: () => setSt(x.n, v) }, l)))));
   }
+  // Evren bilgisi: ücretsiz, istenince açılıp kapanır, varsayılan kapalı.
+  const loreRows = (src.solution.lore || '').split(/;\s+|(?<!\d)(?<=\.)\s+(?=[“"A-ZÇĞİÖŞÜ])/).map((t) => t.trim().replace(/\.$/, '')).filter(Boolean);
+  function loreBox() {
+    if (!src.solution.lore) return null; const on = !!p.loreOn;
+    return h('section.lore', null, h('div.lore-t', null, h('h2', null, 'Evren bilgisi'), h('button.btn', { type: 'button', 'aria-expanded': on, 'aria-controls': 'lore', onclick: () => { p.loreOn = !on; dirty = true; drawClues(); cluesEl.querySelector('.lore .btn').focus({ preventScroll: true }); } }, on ? 'Gizle' : 'Spoiler: göster')),
+      h('div', { id: 'lore' }, on ? h('ul', null, loreRows.map((t) => { const k = t.indexOf(': '); return h('li', null, k < 0 ? t : [h('span', null, `${t.slice(0, k)}: `), h('b', null, t.slice(k + 2))]); })) : h('p.note', null, 'İpuçlarındaki lakapların kime ait olduğu burada yazar. Puanı etkilemez.')));
+  }
   function drawClues() {
     const nC = c.clues.length;
     clear(cluesEl, h('h2', null, 'İpuçları'), h('ul.clues', null, all.slice(0, nC).map((x, i) => clueRow(x, i))),
       c.statements && [h('h2', null, 'İfadeler'), h('p.note', null, c.statementNote), h('ul.clues', null, all.slice(nC).map((x, i) => clueRow(x, i + nC)))],
+      loreBox(),
       Object.keys(appendix).length > 0 && h('p.eks', null, h('button.btn.quiet.sm', { onclick: () => openEk(Object.keys(appendix)[0]) }, 'Kitabın ekleri')));
     drawPeek();
   }
@@ -191,10 +199,10 @@ export function workspace(src, app) {
 
   /* ---------- yerleşim ---------- */
   const headR = h('div.w-meta'), progEl = h('span.w-prog');
-  function drawHead() { clear(headR, levelMark(c.level, h('span', null, LEVELS[c.level], h('span.lv-x', null, c.levelText.slice(LEVELS[c.level].length)))), progEl, timerBox, p.revealedAt && !p.solvedAt && h('span.tag', null, 'Pes edildi')); }
+  function drawHead() { clear(headR, levelMark(c.level, h('span', null, LEVELS[c.level], h('span.lv-x', null, c.levelText.slice(LEVELS[c.level].length)))), progEl, timerBox, h('button.btn.sm.reset', { onclick: resetCase }, 'Reset'), p.revealedAt && !p.solvedAt && h('span.tag', null, 'Pes edildi')); }
   const panels = {
     dosya: h('section.panel', { 'aria-label': 'Dosya' }, dossier), ipucu: h('section.panel', { 'aria-label': 'İpuçları' }, cluesEl),
-    tablo: h('section.panel.p-grid', { 'aria-label': 'Tablo' }, h('div.tools', null, undoB, redoB, h('button.btn.quiet', { onclick: reset }, 'Sıfırla')), h('div.tools.t2', null, viewB, autoSel), miniBox, grid.root, infoEl, h('p.legend', null, h('span', null, h('i.cell', { 'data-s': 'mn' }), 'senin'), h('span.lg-a', null, h('i.cell', { 'data-s': 'an' }), 'otomatik'), h('span', null, h('i.cell', { 'data-s': 'my' }), 'eşleşti'), h('span.lg-a', null, h('i.cell', { 'data-s': 'ay' }), 'otomatik eşleşti')), peekEl, jokerEl, verdictEl),
+    tablo: h('section.panel.p-grid', { 'aria-label': 'Tablo' }, h('div.tools', null, undoB, redoB, h('button.btn.quiet', { onclick: clearGrid }, 'Temizle')), h('div.tools.t2', null, viewB, autoSel), miniBox, grid.root, infoEl, h('p.legend', null, h('span', null, h('i.cell', { 'data-s': 'mn' }), 'senin'), h('span.lg-a', null, h('i.cell', { 'data-s': 'an' }), 'otomatik'), h('span', null, h('i.cell', { 'data-s': 'my' }), 'eşleşti'), h('span.lg-a', null, h('i.cell', { 'data-s': 'ay' }), 'otomatik eşleşti')), peekEl, jokerEl, verdictEl),
     not: h('section.panel', { 'aria-label': 'Notlar' }, h('h2', null, h('label', { for: 'notes' }, 'Notlar')), notes), cozum: h('section.panel', { 'aria-label': 'Çözüm' }, solEl) };
   const NAMES = { ipucu: 'İpuçları', tablo: 'Tablo', dosya: 'Dosya', not: 'Notlar', cozum: 'Çözüm' };
   const tabsEl = h('div.tabs', { role: 'tablist', 'aria-label': 'Vaka bölümleri' });
@@ -216,10 +224,11 @@ export function workspace(src, app) {
     if (solOpen) drawSolution();
   }
   const relayout = () => { place(); setGrid(); refresh(); };
+  let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; relayout(); } }, sig);
   mqTab.addEventListener('change', relayout, sig); mqDesk.addEventListener('change', relayout, sig);
   addEventListener('keydown', (e) => { if (!(e.ctrlKey || e.metaKey) || e.target.closest('textarea,input')) return; const z = e.key.toLowerCase(); if (z === 'z' && !e.shiftKey) { e.preventDefault(); undoB.click(); } else if (z === 'y' || (z === 'z' && e.shiftKey)) { e.preventDefault(); redoB.click(); } }, sig);
   function destroy() { if (dead) return; dead = true; tick(); clearInterval(iv); clearInterval(iv2); flush(); ac.abort(); }
 
   ded = deduce(sizes, p.marks, state.prefs.auto); drawHead(); drawClues(); drawJokers(); drawVerdict(); drawSolution(); place(); setGrid(); refresh(); tick(); drawTimer();
-  return { root, destroy, title: c.title };
+  return { root, destroy, title: c.title, mounted: relayout };
 }

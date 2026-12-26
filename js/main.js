@@ -16,7 +16,7 @@ function render(keep) {
   view?.destroy?.(); const id = /^#\/vaka\/([\w-]+)$/.exec(hash)?.[1], c = id && library.byId.get(id);
   if (id && !c) view = { title: 'Dosya bulunamadı', root: h('div.page', null, h('header.p-head', null, h('h1', null, library.locked ? 'Bu dosya kilitli' : 'Dosya bulunamadı'), h('p', null, library.locked ? 'Kitap vakaları için önce Dosyalar sayfasının altından kilidi aç.' : 'Bağlantı eski olabilir.')), h('a.btn', { href: '#/' }, 'Dosyalara dön')) };
   else view = c ? workspace(c, app) : hash === '#/istatistik' ? statsView() : hash === '#/ayarlar' ? settingsView(app) : libraryView(app);
-  document.body.classList.toggle('in-case', !!c); clear(main, view.root); document.title = c ? `${view.title}, Murdle` : `Murdle: ${view.title}`;
+  document.body.classList.toggle('in-case', !!c); clear(main, view.root); view.mounted?.(); document.title = c ? `${view.title}, Murdle` : `Murdle: ${view.title}`;
   for (const a of nav.querySelectorAll('a:not(.brand)')) a.getAttribute('href') === hash ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, keep ? y : c ? 0 : scrolls[hash] || 0); cur = hash;
 }

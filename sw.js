@@ -1,5 +1,5 @@
 // Otomatik üretildi: node tools/build-sw.mjs
-const CACHE = 'murdle-d34d385fc0f8';
+const CACHE = 'murdle-84c1940beb37';
 const FILES = [
  "./",
  "index.html",

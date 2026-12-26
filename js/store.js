@@ -56,8 +56,8 @@ export function validateBackup(o) {
     marks: Object.fromEntries(Object.entries(p.marks || {}).filter(([k, v]) => /^\d+\.\d+\|\d+\.\d+$/.test(k) && (v === 1 || v === 2))),
     undo: arr(p.undo).filter(op), redo: arr(p.redo).filter(op), ticks: arr(p.ticks).filter(Number.isInteger),
     st: Object.fromEntries(Object.entries(p.st || {}).filter(([, v]) => v === 't' || v === 'f')), notes: typeof p.notes === 'string' ? p.notes : '',
-    elapsed: num(p.elapsed), verdict: arr(p.verdict).map((x) => (Number.isInteger(x) ? x : null)), attempts: num(p.attempts), ...(Array.isArray(p.jokers) ? { jokers: p.jokers.filter((x) => x && ['pair', 'wrong', 'clear', 'step', 'lore'].includes(x.t) && typeof x.text === 'string').slice(0, 3).map(({ t, text }) => ({ t, text })) } : { jokers: undefined, hints: num(p.hints) }),
-    given: arr(p.given).filter((k) => /^\d+\.\d+\|\d+\.\d+$/.test(k)), names: Array.isArray(p.names) ? p.names.map((x) => (Number.isInteger(x) ? x : null)) : undefined, tab: ['ipucu', 'tablo', 'dosya', 'not', 'cozum'].includes(p.tab) ? p.tab : undefined, peek: num(p.peek),
+    elapsed: num(p.elapsed), verdict: arr(p.verdict).map((x) => (Number.isInteger(x) ? x : null)), attempts: num(p.attempts), ...(Array.isArray(p.jokers) ? { jokers: p.jokers.filter((x) => x && ['pair', 'wrong', 'clear', 'step'].includes(x.t) && typeof x.text === 'string').slice(0, 3).map(({ t, text }) => ({ t, text })) } : { jokers: undefined, hints: num(p.hints) }),
+    loreOn: !!p.loreOn, given: arr(p.given).filter((k) => /^\d+\.\d+\|\d+\.\d+$/.test(k)), names: Array.isArray(p.names) ? p.names.map((x) => (Number.isInteger(x) ? x : null)) : undefined, tab: ['ipucu', 'tablo', 'dosya', 'not', 'cozum'].includes(p.tab) ? p.tab : undefined, peek: num(p.peek),
     revealedAt: date(p.revealedAt), startedAt: date(p.startedAt), updatedAt: date(p.updatedAt),
     solvedAt: date(p.solvedAt), solvedElapsed: p.solvedElapsed == null ? null : num(p.solvedElapsed) }));
 }

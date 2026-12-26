@@ -1,8 +1,8 @@
 // Puan ve rütbe. Her şey kayıttan hesaplanır, ayrıca saklanmaz.
-export const JOKERS = 3, GIVE_UP_AFTER = 600; // pes etmek için en az on dakika
+export const JOKERS = 3;
 const TARGET = [0, 6, 12, 20, 30]; // dakika
 export const RULES = { joker: 15, wrong: 20, floor: 10, fast: 20 };
-export const usedJokers = (p) => (p?.jokers ? p.jokers.length : Math.min(JOKERS, p?.hints || 0));
+export const usedJokers = (p) => (p?.jokers ? p.jokers.filter((x) => x.t !== 'lore').length : Math.min(JOKERS, p?.hints || 0));
 export const targetOf = (c) => TARGET[c.level];
 
 /** Vakanın puanı ve dökümü. Çözülmemişse o anki değeri verir, çözüm açıldıysa 0. */
